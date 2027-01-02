@@ -13,20 +13,29 @@
 // Original procedural soundtrack and sound effects (Web Audio; no external audio files).
 const GameAudio=(()=>{
  let ctx=null,master=null,musicGain=null,sfxGain=null,enabled=true,unlocked=false,mode='home',timer=null,step=0;
+ // Original swashbuckling orchestral-chiptune arrangements: bold brass-like leads, racing strings, bass and cinematic percussion.
  const patterns={
-  home:{tempo:920,notes:[261.63,329.63,392,329.63,293.66,349.23,440,349.23],wave:'sine',volume:.16},
-  draft:{tempo:520,notes:[392,440,523.25,440,349.23,392,493.88,392],wave:'triangle',volume:.17},
-  battle:{tempo:245,notes:[196,196,233.08,261.63,196,174.61,196,293.66,261.63,233.08,196,174.61],wave:'sawtooth',volume:.19},
-  win:{tempo:390,notes:[523.25,659.25,783.99,1046.5,783.99,1046.5],wave:'triangle',volume:.2},
-  lose:{tempo:650,notes:[392,349.23,329.63,261.63,293.66,261.63],wave:'sine',volume:.15},
-  draw:{tempo:500,notes:[392,440,392,349.23,392,440],wave:'triangle',volume:.15}
+  home:{tempo:255,wave:'sawtooth',volume:.115,melody:[440,523,659,698,659,523,587,698,784,698,659,587,523,440,494,523],bass:[110,110,147,147,98,98,131,131],chords:[[220,262,330],[196,247,294],[220,262,330],[247,294,370]]},
+  draft:{tempo:205,wave:'sawtooth',volume:.105,melody:[587,698,784,880,784,698,659,784,880,988,880,784,698,659,587,698],bass:[147,147,196,196,131,131,175,175],chords:[[294,349,440],[262,330,392],[294,349,440],[330,392,494]]},
+  battle:{tempo:125,wave:'sawtooth',volume:.105,melody:[587,587,698,784,880,784,698,659,587,659,784,880,988,880,784,698],bass:[73,73,98,98,65,65,87,87],chords:[[147,196,247],[147,196,247],[131,175,220],[165,220,262]]},
+  win:{tempo:175,wave:'sawtooth',volume:.14,melody:[587,698,880,1047,988,880,1047,1175,1319,1175,1047,988,880,1047,1175,1397],bass:[147,175,220,262,196,247,294,330],chords:[[294,370,440],[349,440,523],[392,494,587],[440,523,659]]},
+  lose:{tempo:285,wave:'triangle',volume:.105,melody:[440,392,349,330,349,392,349,294,330,294,262,247,262,294,247,220],bass:[110,110,98,98,87,87,73,73],chords:[[220,262,330],[196,247,294],[175,220,262],[147,175,220]]},
+  draw:{tempo:225,wave:'triangle',volume:.11,melody:[494,587,659,587,523,494,440,523,587,659,698,659,587,523,494,440],bass:[123,123,147,147,110,110,131,131],chords:[[247,294,370],[220,262,330],[262,330,392],[247,294,370]]}
  };
  function init(){if(ctx)return;const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;ctx=new AC();master=ctx.createGain();musicGain=ctx.createGain();sfxGain=ctx.createGain();master.gain.value=enabled?.7:0;musicGain.gain.value=.55;sfxGain.gain.value=.8;musicGain.connect(master);sfxGain.connect(master);master.connect(ctx.destination)}
- function tone(freq,dur=.13,wave='triangle',vol=.12,delay=0,target=sfxGain){if(!ctx||!target||!enabled)return;const t=ctx.currentTime+delay,o=ctx.createOscillator(),g=ctx.createGain();o.type=wave;o.frequency.setValueAtTime(freq,t);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(Math.max(.001,vol),t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(target);o.start(t);o.stop(t+dur+.03)}
+ function tone(freq,dur=.16,wave='triangle',vol=.1,delay=0,target=sfxGain){if(!ctx||!target||!enabled)return;const t=ctx.currentTime+delay,o=ctx.createOscillator(),g=ctx.createGain();o.type=wave;o.frequency.setValueAtTime(freq,t);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(Math.max(.001,vol),t+.018);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(target);o.start(t);o.stop(t+dur+.04)}
  function stop(){if(timer){clearInterval(timer);timer=null}if(musicGain&&ctx){musicGain.gain.cancelScheduledValues(ctx.currentTime);musicGain.gain.setTargetAtTime(.0001,ctx.currentTime,.12)}}
- function play(name){if(!enabled)return;init();if(!ctx)return;ctx.resume();const pat=patterns[name]||patterns.home;mode=name;stop();step=0;musicGain.gain.setTargetAtTime(pat.volume,ctx.currentTime,.25);const tick=()=>{const f=pat.notes[step%pat.notes.length];tone(f,.24,pat.wave,.22,0,musicGain);if(name==='home'&&step%4===0)tone(f/2,.42,'sine',.07,0,musicGain);if(name==='battle'&&step%2===0)tone(f/2,.12,'square',.045,0,musicGain);step++};tick();timer=setInterval(tick,pat.tempo)}
+ function play(name){if(!enabled)return;init();if(!ctx)return;ctx.resume();const pat=patterns[name]||patterns.home;mode=name;stop();step=0;musicGain.gain.setTargetAtTime(pat.volume,ctx.currentTime,.25);const tick=()=>{const i=step%pat.melody.length, f=pat.melody[i], beat=step%8; // lead + octave brass layer + moving string-like counterline
+  tone(f,.24,pat.wave,.125,0,musicGain);tone(f*2,.17,'square',.035,.012,musicGain);
+  if(step%2===1){const counter=pat.melody[(i+5)%pat.melody.length]*.5;tone(counter,.19,'triangle',.045,.015,musicGain)}
+  if(step%2===0){const b=pat.bass[(step/2)%pat.bass.length];tone(b,.34,'sawtooth',.085,0,musicGain);tone(b/2,.30,'sine',.035,0,musicGain)}
+  if(step%4===0){const chord=pat.chords[(step/4)%pat.chords.length];chord.forEach((n,j)=>{tone(n,.58,'triangle',.045,j*.014,musicGain);tone(n*2,.34,'sawtooth',.018,j*.014,musicGain)});}
+  // Cinematic drum accents, heavier in battle and victory sections.
+  if(step%4===0){tone(name==='battle'?49:65,.11,'sine',name==='battle'?.075:.035,0,musicGain);tone(name==='battle'?165:220,.055,'square',.018,.025,musicGain)}
+  if((name==='battle'||name==='win')&&beat%2===1)tone(82,.045,'triangle',.025,0,musicGain);
+  step++};tick();timer=setInterval(tick,pat.tempo)}
  function unlock(){init();if(ctx&&ctx.state==='suspended')ctx.resume();if(!unlocked){unlocked=true;play(mode)}}
- function sfx(type){init();if(!ctx)return;ctx.resume();if(type==='click'){tone(660,.055,'square',.07);tone(880,.045,'square',.035,.045)}else if(type==='select'){tone(440,.07,'triangle',.08);tone(660,.09,'triangle',.08,.065)}else if(type==='combo'){[523.25,659.25,783.99,1046.5].forEach((f,i)=>tone(f,.2,'triangle',.11,i*.075))}else if(type==='skip'){tone(330,.08,'square',.07);tone(220,.13,'square',.05,.07)}else if(type==='boss'){[196,246.94,293.66].forEach((f,i)=>tone(f,.35,'sawtooth',.1,i*.11))}}
+ function sfx(type){init();if(!ctx)return;ctx.resume();if(type==='click'){tone(660,.055,'square',.07);tone(880,.045,'square',.035,.045)}else if(type==='select'){tone(440,.07,'triangle',.08);tone(660,.09,'triangle',.08,.065)}else if(type==='combo'){[523,659,784,1047,1319].forEach((f,i)=>tone(f,.22,'triangle',.1,i*.07))}else if(type==='skip'){tone(330,.08,'square',.07);tone(220,.13,'square',.05,.07)}else if(type==='boss'){[147,196,247,294].forEach((f,i)=>tone(f,.38,'sawtooth',.09,i*.1))}}
  function setEnabled(v){enabled=v;init();if(master)master.gain.setTargetAtTime(v?.7:0,ctx.currentTime,.04);if(v&&unlocked)play(mode);else stop()}
  function toggle(){setEnabled(!enabled);return enabled}
  function current(){return enabled}
